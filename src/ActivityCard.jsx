@@ -22,7 +22,18 @@ function formatStart([lon, lat]) {
   return `${fmt(lat, 'N', 'S')}, ${fmt(lon, 'E', 'W')}`
 }
 
-export default function ActivityCard({ activity, onZoom, onClose }) {
+// Why the "Best routes" view shows this route.
+function badgesOf(pick) {
+  if (!pick) return []
+  const badges = []
+  if (pick.best) badges.push('Personal best')
+  if (pick.longest) badges.push('Longest')
+  if (pick.pinned) badges.push('Pinned')
+  if (pick.hidden) badges.push('Hidden')
+  return badges
+}
+
+export default function ActivityCard({ activity, pick, onToggleChoice, onZoom, onClose }) {
   const p = activity.properties
   const sport = SPORTS[p.activity_type] || SPORTS.other
   return (
@@ -34,6 +45,15 @@ export default function ActivityCard({ activity, onZoom, onClose }) {
         <SportIcon sport={p.activity_type} size={14} /> {sport.label}
       </p>
       <h2>{p.name}</h2>
+      {badgesOf(pick).length > 0 && (
+        <p className="badges">
+          {badgesOf(pick).map((b) => (
+            <span key={b} className={`badge ${b === 'Hidden' ? 'off' : ''}`}>
+              {b}
+            </span>
+          ))}
+        </p>
+      )}
       <p className="muted">{formatDate(p.date)}</p>
       <div className="card-stats">
         <div>
@@ -49,6 +69,21 @@ export default function ActivityCard({ activity, onZoom, onClose }) {
         <small>Start</small>
         <code>{formatStart(activity.geometry.coordinates[0])}</code>
       </p>
+      {pick && onToggleChoice && (
+        <div className="card-choices">
+          <small>
+            {pick.routesHere === 1 ? 'The only route at this place' : `1 of ${pick.routesHere} routes at this place`}
+          </small>
+          <div>
+            <button className={pick.pinned ? 'toggle on' : 'toggle'} onClick={() => onToggleChoice(p.id, 'pinned')}>
+              {pick.pinned ? 'Unpin' : 'Pin'}
+            </button>
+            <button className={pick.hidden ? 'toggle on' : 'toggle'} onClick={() => onToggleChoice(p.id, 'hidden')}>
+              {pick.hidden ? 'Unhide' : 'Hide'}
+            </button>
+          </div>
+        </div>
+      )}
       <div className="card-actions">
         <button className="button" onClick={() => onZoom(activity)}>
           Zoom to route

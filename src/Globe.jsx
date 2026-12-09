@@ -14,7 +14,7 @@ function routeBounds(feature) {
   return bounds
 }
 
-export default function Globe({ activities }) {
+export default function Globe({ activities, picks, onToggleChoice }) {
   const containerRef = useRef(null)
   const mapRef = useRef(null)
   const dataRef = useRef(activities)
@@ -230,7 +230,13 @@ export default function Globe({ activities }) {
     <>
       <div ref={containerRef} className="map" />
       {selected && (
-        <ActivityCard activity={selected} onZoom={zoomTo} onClose={() => setSelected(null)} />
+        <ActivityCard
+          activity={selected}
+          pick={picks?.get(selected.properties.id)}
+          onToggleChoice={onToggleChoice}
+          onZoom={zoomTo}
+          onClose={() => setSelected(null)}
+        />
       )}
     </>
   )

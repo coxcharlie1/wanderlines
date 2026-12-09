@@ -70,6 +70,15 @@ Each Garmin activity type goes into one sport (`sportOf` in `server/garmin.js`):
 
 The chips under the stats bar filter the globe by sport.
 
+### Best routes
+
+Many activities repeat the same route, so the globe shows only the best routes by default (`pickRoutes` in `src/data.js`):
+
+- A **place** is all activities of one sport that start within 300 m of the first activity there.
+- For each place, the globe shows the **longest** route and the **personal best**: the fastest time on a route of at least 90% of the longest distance. Often this is the same route.
+- **Pin** on the route card always shows a route. **Hide** leaves it out, and the next route takes its place. The choices are saved in `.data/choices.json` through `GET`/`PUT /api/choices` (`server/choices.js`).
+- **All routes** shows every route. The totals in the stats bar always count all activities. The **i** button explains this to visitors.
+
 Garmin does not publish rate limits for the Personal API. The server sends at most 3 requests at a time. If Garmin answers with HTTP 429, the app shows a message and keeps the activities it loaded. If a track times out after 3 tries, that activity is skipped and the next refresh tries it again.
 
 All server-side storage is in `server/storage.js`. Replace that module to move to a database. Delete the `.data` folder to start again from nothing.

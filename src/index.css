@@ -41,7 +41,7 @@ code { background: rgba(255, 255, 255, 0.08); padding: 1px 5px; border-radius: 4
 
 .notice {
   position: absolute;
-  top: 104px;
+  top: 148px;
   left: 50%;
   transform: translateX(-50%);
   max-width: min(520px, calc(100% - 32px));
@@ -158,3 +158,53 @@ code { background: rgba(255, 255, 255, 0.08); padding: 1px 5px; border-radius: 4
 .card-start small { color: #9fb4c8; }
 .card-start code { background: none; padding: 0; user-select: all; }
 .card-actions { display: flex; gap: 16px; align-items: center; }
+
+/* Best routes: badges, Pin and Hide on the card, and the "About" panel. */
+.badges { display: flex; flex-wrap: wrap; gap: 6px; margin: 2px 0 8px; }
+.badge {
+  font-size: 11px;
+  font-weight: 600;
+  padding: 2px 8px;
+  border-radius: 999px;
+  background: rgba(62, 224, 255, 0.14);
+  color: #3ee0ff;
+}
+.badge.off { background: rgba(159, 180, 200, 0.14); color: #9fb4c8; }
+.card-choices {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 8px;
+  margin: -4px 0 16px;
+}
+.card-choices small { color: #9fb4c8; }
+.card-choices div { display: flex; gap: 6px; }
+.toggle {
+  background: none;
+  border: 1px solid #1d2a44;
+  border-radius: 8px;
+  color: #e6f1f7;
+  font: inherit;
+  font-size: 13px;
+  padding: 4px 10px;
+  cursor: pointer;
+}
+.toggle:hover { border-color: #3ee0ff; }
+.toggle.on { border-color: #3ee0ff; color: #3ee0ff; }
+.chip.info { width: 26px; justify-content: center; padding: 4px 0; font-weight: 700; font-style: italic; font-family: Georgia, serif; }
+.about {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  padding: 24px;
+  background: rgba(4, 6, 14, 0.6);
+  z-index: 10;
+}
+.about .panel { position: relative; max-width: 460px; text-align: left; line-height: 1.5; }
+.about h2 { margin: 0 24px 8px 0; font-size: 20px; }
+.about ul { padding-left: 20px; }
+.about .close {
+  position: absolute; top: 10px; right: 12px;
+  background: none; border: 0; color: #9fb4c8; font-size: 22px; cursor: pointer;
+}

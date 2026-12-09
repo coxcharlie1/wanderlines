@@ -1,6 +1,7 @@
 import { defineConfig, loadEnv } from 'vite'
 import react from '@vitejs/plugin-react'
 import { garminMiddleware } from './server/garmin.js'
+import { choicesMiddleware } from './server/choices.js'
 
 export default defineConfig(({ mode }) => {
   // Load all .env values (not only VITE_*) for the server. Only VITE_* values
@@ -11,9 +12,11 @@ export default defineConfig(({ mode }) => {
     name: 'garmin-api',
     configureServer(server) {
       server.middlewares.use(garminMiddleware(env))
+      server.middlewares.use(choicesMiddleware())
     },
     configurePreviewServer(server) {
       server.middlewares.use(garminMiddleware(env))
+      server.middlewares.use(choicesMiddleware())
     },
   }
 
