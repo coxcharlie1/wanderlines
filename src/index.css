@@ -41,7 +41,7 @@ code { background: rgba(255, 255, 255, 0.08); padding: 1px 5px; border-radius: 4
 
 .notice {
   position: absolute;
-  top: 64px;
+  top: 104px;
   left: 50%;
   transform: translateX(-50%);
   max-width: min(520px, calc(100% - 32px));
@@ -53,11 +53,18 @@ code { background: rgba(255, 255, 255, 0.08); padding: 1px 5px; border-radius: 4
   cursor: pointer;
 }
 
-.stats {
+.topbar {
   position: absolute;
   top: 16px;
   left: 50%;
   transform: translateX(-50%);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 8px;
+  max-width: calc(100% - 24px);
+}
+.stats {
   display: flex;
   gap: 18px;
   align-items: center;
@@ -69,7 +76,54 @@ code { background: rgba(255, 255, 255, 0.08); padding: 1px 5px; border-radius: 4
   font-size: 14px;
   white-space: nowrap;
 }
+.filters { display: flex; gap: 6px; flex-wrap: wrap; justify-content: center; }
+.chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  background: rgba(10, 16, 30, 0.8);
+  backdrop-filter: blur(6px);
+  border: 1px solid #1d2a44;
+  border-radius: 999px;
+  color: #e6f1f7;
+  font: inherit;
+  font-size: 13px;
+  padding: 4px 12px;
+  cursor: pointer;
+}
+.sport-icon {
+  flex: none;
+  color: var(--sport, #e8f4ff);
+  opacity: 0.75;
+  transition: opacity 0.2s, filter 0.2s;
+}
+/* The icon lights up in its sport's color on the active chip and on hover. */
+.chip:hover .sport-icon,
+.chip.active .sport-icon,
+.sport .sport-icon {
+  opacity: 1;
+  filter: drop-shadow(0 0 3px var(--sport, #e8f4ff)) drop-shadow(0 0 6px var(--sport, #e8f4ff));
+}
+.chip small { color: #9fb4c8; }
+.chip.active { border-color: var(--sport, #e8f4ff); background: rgba(30, 44, 70, 0.9); }
 .stats b { color: #3ee0ff; }
+.profile {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-left: -10px;
+  padding-right: 16px;
+  border-right: 1px solid #1d2a44;
+  font-weight: 600;
+}
+.profile img {
+  width: 28px;
+  height: 28px;
+  border-radius: 50%;
+  object-fit: cover;
+  border: 1px solid #3ee0ff;
+  box-shadow: 0 0 8px rgba(62, 224, 255, 0.5);
+}
 
 .card {
   position: absolute;
@@ -80,6 +134,16 @@ code { background: rgba(255, 255, 255, 0.08); padding: 1px 5px; border-radius: 4
   border: 1px solid #1d2a44;
   border-radius: 14px;
   padding: 18px;
+}
+.sport {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin: 0 0 6px;
+  font-size: 12px;
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+  color: var(--sport);
 }
 .card h2 { margin: 0 24px 2px 0; font-size: 18px; }
 .card .muted { margin: 0 0 14px; }

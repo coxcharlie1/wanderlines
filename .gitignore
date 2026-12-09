@@ -3,6 +3,6 @@ dist
 .env
 .env.*
 !.env.example
-# Garmin access token and the cached swims
+# Garmin access token and the cached activities
 .data
 .codinger

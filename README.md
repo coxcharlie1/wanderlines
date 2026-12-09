@@ -1,9 +1,9 @@
-# Swim Globe
+# Wanderlines
 
-Shows your open water swims from Garmin Connect on a 3D globe.
+Shows where you have been: your runs, rides, hikes and open water swims from Garmin Connect, as routes on a 3D globe.
 
 - **Frontend:** React + Vite + Mapbox GL JS.
-- **Server:** Vite server middleware (`server/garmin.js`). It holds your Garmin key and serves `/api/swims`. There is no database.
+- **Server:** Vite server middleware (`server/garmin.js`). It holds your Garmin key and serves `/api/activities`. There is no database.
 
 It uses the Garmin Connect **Personal API**, which gives you read access to your own data with a key that you create yourself. Garmin allows it for personal use only, not for apps that serve other people.
 
@@ -43,25 +43,39 @@ npm install
 npm run dev
 ```
 
-Open http://localhost:5173. The first load gets all your swims from Garmin, which can take a minute. Later loads come from the cache.
+Open http://localhost:5173. The first load gets all your activities from Garmin, which can take a few minutes. Later loads come from the cache.
 
 `npm run build` followed by `npm run preview` also works, on the same port.
 
 ## How it works
 
 1. The server exchanges `GARMIN_API_KEY` for an access token, which is valid for 24 hours. It gets a new token automatically when less than one hour is left.
-2. It lists your swims with `GET /activitylist-service/activities/search/activities?activityType=swimming&activitySubType=open_water_swimming`, 100 per page, until a page is not full. Pool swims (`lap_swimming`) are not in this list.
-3. For each swim with a start position, it gets the GPS track from `GET /activity-service/activity/{id}/details` (`geoPolylineDTO`). It simplifies the track with Douglas-Peucker (about 3 m tolerance). Swims without GPS are skipped.
-4. The result is cached in `.data/swims.json` (git-ignored), and the token is cached in `.data/token.json`.
+2. It lists your activities with `GET /activitylist-service/activities/search/activities`, 100 per page, until a page is not full. It keeps only activities with a GPS start point, so pool swims and indoor activities are skipped. Multisport parent activities are skipped too.
+3. For each activity, it gets the GPS track from `GET /activity-service/activity/{id}/details` (`geoPolylineDTO`). It simplifies the track with Douglas-Peucker (about 3 m tolerance).
+4. The result is cached in `.data/activities.json` (git-ignored), and the token is cached in `.data/token.json`.
 
-**Refresh from Garmin** (in the stats bar) gets the list again. It loads the GPS track only for swims that are not in the cache yet, so a refresh uses few requests.
+**Refresh from Garmin** (in the stats bar) gets the list again. It loads the GPS track only for activities that are not in the cache yet, so a refresh uses few requests.
 
-Garmin does not publish rate limits for the Personal API. The server sends at most 3 requests at a time. If Garmin answers with HTTP 429, the app shows a message and keeps the swims it loaded. If a track times out after 3 tries, that swim is skipped and the next refresh tries it again.
+### Sports
+
+Each Garmin activity type goes into one sport (`sportOf` in `server/garmin.js`):
+
+| Sport | Garmin types (examples) | Color | Distance |
+|---|---|---|---|
+| Run | `running`, `trail_running` | orange | miles |
+| Ride | `cycling`, `road_biking`, `mountain_biking` | yellow | miles |
+| Hike | `hiking`, `walking` | green | miles |
+| Swim | `open_water_swimming` | cyan | yards |
+| Other | everything else with GPS | violet | miles |
+
+The chips under the stats bar filter the globe by sport.
+
+Garmin does not publish rate limits for the Personal API. The server sends at most 3 requests at a time. If Garmin answers with HTTP 429, the app shows a message and keeps the activities it loaded. If a track times out after 3 tries, that activity is skipped and the next refresh tries it again.
 
 All server-side storage is in `server/storage.js`. Replace that module to move to a database. Delete the `.data` folder to start again from nothing.
 
 ## Data shape
 
-`/api/swims` returns `{ fetched_at, swims }`. `swims` is a GeoJSON FeatureCollection of LineStrings with these properties:
+`/api/activities` returns `{ fetched_at, activities }`. `activities` is a GeoJSON FeatureCollection of LineStrings with these properties:
 
-`id`, `name`, `date`, `distance_km`, `duration_min`, `activity_type` ("swim"), `visibility` ("private"), `owner_id` ("me"), `garmin_url`.
+`id`, `name`, `date`, `distance_km`, `duration_min`, `activity_type` (`run`, `ride`, `hike`, `swim` or `other`), `visibility` ("private"), `owner_id` ("me"), `garmin_url`.

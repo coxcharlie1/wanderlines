@@ -1,4 +1,5 @@
-import { formatYards } from './data.js'
+import { SPORTS, formatDistance } from './data.js'
+import SportIcon from './SportIcon.jsx'
 
 function formatDate(value) {
   const d = new Date(value)
@@ -21,18 +22,22 @@ function formatStart([lon, lat]) {
   return `${fmt(lat, 'N', 'S')}, ${fmt(lon, 'E', 'W')}`
 }
 
-export default function SwimCard({ swim, onZoom, onClose }) {
-  const p = swim.properties
+export default function ActivityCard({ activity, onZoom, onClose }) {
+  const p = activity.properties
+  const sport = SPORTS[p.activity_type] || SPORTS.other
   return (
     <div className="card">
       <button className="close" onClick={onClose} aria-label="Close">
         ×
       </button>
+      <p className="sport" style={{ '--sport': sport.color }}>
+        <SportIcon sport={p.activity_type} size={14} /> {sport.label}
+      </p>
       <h2>{p.name}</h2>
       <p className="muted">{formatDate(p.date)}</p>
       <div className="card-stats">
         <div>
-          <span>{formatYards(p.distance_km)}</span>
+          <span>{formatDistance(p.distance_km, p.activity_type)}</span>
           <small>Distance</small>
         </div>
         <div>
@@ -42,10 +47,10 @@ export default function SwimCard({ swim, onZoom, onClose }) {
       </div>
       <p className="card-start">
         <small>Start</small>
-        <code>{formatStart(swim.geometry.coordinates[0])}</code>
+        <code>{formatStart(activity.geometry.coordinates[0])}</code>
       </p>
       <div className="card-actions">
-        <button className="button" onClick={() => onZoom(swim)}>
+        <button className="button" onClick={() => onZoom(activity)}>
           Zoom to route
         </button>
         <a className="link" href={p.garmin_url} target="_blank" rel="noreferrer">

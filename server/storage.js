@@ -1,12 +1,12 @@
 // All server-side storage lives here: the Garmin access token and the cached
-// swims. Swap this module to move to a database later; the rest of the server
+// activities. Swap this module to move to a database later; the rest of the server
 // only calls these four functions.
 import { mkdir, readFile, writeFile } from 'node:fs/promises'
 import { join } from 'node:path'
 
 const DIR = join(process.cwd(), '.data')
 const TOKEN = join(DIR, 'token.json')
-const SWIMS = join(DIR, 'swims.json')
+const ACTIVITIES = join(DIR, 'activities.json')
 
 async function readJson(path) {
   try {
@@ -26,6 +26,6 @@ async function writeJson(path, value) {
 export const readToken = () => readJson(TOKEN)
 export const saveToken = (token) => writeJson(TOKEN, token)
 
-// { fetched_at, swims: FeatureCollection } or null
-export const readSwimCache = () => readJson(SWIMS)
-export const saveSwimCache = (cache) => writeJson(SWIMS, cache)
+// { fetched_at, profile: { name, image_url }, no_gps: [id], activities: FeatureCollection } or null
+export const readActivityCache = () => readJson(ACTIVITIES)
+export const saveActivityCache = (cache) => writeJson(ACTIVITIES, cache)

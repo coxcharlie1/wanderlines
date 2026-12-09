@@ -1,7 +1,7 @@
-// Garmin Connect Personal API access and the /api/swims endpoint, as Vite
+// Garmin Connect Personal API access and the /api/activities endpoint, as Vite
 // server middleware. GARMIN_API_KEY is read here only and never sent to the
 // browser.
-import { readToken, saveToken, readSwimCache, saveSwimCache } from './storage.js'
+import { readToken, saveToken, readActivityCache, saveActivityCache } from './storage.js'
 
 const BASE = 'https://personal.connectapi.garmin.com'
 const TOKEN_PATH = '/personalapitoken-service/personal-api/personal-api-key/token'
@@ -94,18 +94,44 @@ export function simplify(coords, tolerance = SIMPLIFY_TOLERANCE) {
   return coords.filter((_, i) => keep[i])
 }
 
-// ---------- Swims ----------
+// ---------- Activities ----------
 
-async function listOpenWaterSwims(token) {
+// Garmin type keys (running, trail_running, cycling, road_biking, hiking,
+// open_water_swimming, ...) grouped into the sports that the app shows.
+export function sportOf(typeKey = '') {
+  if (/swim/.test(typeKey)) return 'swim'
+  if (/run/.test(typeKey)) return 'run'
+  if (/cycl|bik|ride/.test(typeKey)) return 'ride'
+  if (/hik|walk|trek|mountaineer/.test(typeKey)) return 'hike'
+  return 'other'
+}
+
+const DEFAULT_NAMES = { swim: 'Swim', run: 'Run', ride: 'Ride', hike: 'Hike', other: 'Activity' }
+
+// Activities that can have a route: a GPS start point, and not a multisport
+// parent (it has no track of its own).
+const hasRoute = (a) => a.startLatitude != null && a.activityType?.typeKey !== 'multi_sport'
+
+async function listActivities(token) {
   const all = []
   for (let start = 0; ; start += PAGE_SIZE) {
     const page = await apiGet(
       token,
-      `/activitylist-service/activities/search/activities?start=${start}&limit=${PAGE_SIZE}` +
-        '&activityType=swimming&activitySubType=open_water_swimming',
+      `/activitylist-service/activities/search/activities?start=${start}&limit=${PAGE_SIZE}`,
     )
     all.push(...page)
     if (page.length < PAGE_SIZE) return all
+  }
+}
+
+// The owner's name and picture, from the newest activity. The picture links
+// are public S3 URLs, so the browser can load them without a login.
+function profileOf(activities) {
+  const a = activities[0]
+  if (!a) return null
+  return {
+    name: a.ownerFullName || a.ownerDisplayName || null,
+    image_url: a.ownerProfileImageUrlMedium || a.ownerProfileImageUrlSmall || null,
   }
 }
 
@@ -126,16 +152,17 @@ function toFeature(a, coordinates) {
   // startTimeGMT looks like "2026-11-26 15:23:03"
   const date = a.startTimeGMT ? `${a.startTimeGMT.replace(' ', 'T')}Z` : a.startTimeLocal
   const seconds = a.movingDuration ?? a.duration
+  const sport = sportOf(a.activityType?.typeKey)
   return {
     type: 'Feature',
     geometry: { type: 'LineString', coordinates },
     properties: {
       id: String(a.activityId),
-      name: a.activityName || 'Open water swim',
+      name: a.activityName || DEFAULT_NAMES[sport],
       date,
       distance_km: a.distance == null ? null : Math.round(a.distance) / 1000,
       duration_min: seconds == null ? null : Math.round((seconds / 60) * 10) / 10,
-      activity_type: 'swim',
+      activity_type: sport,
       visibility: 'private',
       owner_id: 'me',
       garmin_url: `https://connect.garmin.com/modern/activity/${a.activityId}`,
@@ -143,20 +170,23 @@ function toFeature(a, coordinates) {
   }
 }
 
-// Fetches the swim list, and the GPS track only for swims not in the cache.
-// Progress is saved even when Garmin stops us part of the way. A swim whose
-// track still fails after the retries is skipped and tried again next time.
-async function fetchSwims(apiKey) {
+// Fetches the activity list, and the GPS track only for activities not in the
+// cache. Progress is saved even when Garmin stops us part of the way. An
+// activity whose track still fails after the retries is skipped and tried
+// again next time.
+async function fetchActivities(apiKey) {
   const token = await getAccessToken(apiKey)
-  const activities = await listOpenWaterSwims(token)
+  const listed = await listActivities(token)
+  const profile = profileOf(listed)
+  const activities = listed.filter(hasRoute)
 
-  const cached = await readSwimCache()
-  const known = new Map(cached?.swims.features.map((f) => [f.properties.id, f]) || [])
+  const cached = await readActivityCache()
+  const known = new Map(cached?.activities.features.map((f) => [f.properties.id, f]) || [])
   const noGps = new Set(cached?.no_gps || [])
 
   const todo = activities.filter((a) => {
     const id = String(a.activityId)
-    return !known.has(id) && !noGps.has(id) && a.startLatitude != null
+    return !known.has(id) && !noGps.has(id)
   })
 
   let failure = null
@@ -171,7 +201,7 @@ async function fetchSwims(apiKey) {
         else noGps.add(String(a.activityId))
       } catch (err) {
         if (err instanceof RateLimitError || err instanceof AuthError) failure = err
-        else { skipped++; console.warn(`Skipped swim ${a.activityId}: ${err.message}`) }
+        else { skipped++; console.warn(`Skipped activity ${a.activityId}: ${err.message}`) }
       }
     }
   }
@@ -184,10 +214,11 @@ async function fetchSwims(apiKey) {
 
   const cache = {
     fetched_at: new Date().toISOString(),
+    profile,
     no_gps: [...noGps],
-    swims: { type: 'FeatureCollection', features },
+    activities: { type: 'FeatureCollection', features },
   }
-  await saveSwimCache(cache)
+  await saveActivityCache(cache)
   if (failure) throw failure
   return { ...cache, skipped }
 }
@@ -204,21 +235,32 @@ export function garminMiddleware(env) {
   let running = null // one fetch at a time
 
   return async (req, res, next) => {
-    if (req.url.split('?')[0] !== '/api/swims') return next()
+    if (req.url.split('?')[0] !== '/api/activities') return next()
     try {
       if (!env.GARMIN_API_KEY) {
         throw new AuthError('Set GARMIN_API_KEY in .env, then restart the server.')
       }
       if (req.method !== 'POST') {
-        const cache = await readSwimCache()
-        if (cache) return send(res, 200, { fetched_at: cache.fetched_at, swims: cache.swims })
+        const cache = await readActivityCache()
+        if (cache) {
+          return send(res, 200, {
+            fetched_at: cache.fetched_at,
+            profile: cache.profile,
+            activities: cache.activities,
+          })
+        }
       }
-      running ||= fetchSwims(env.GARMIN_API_KEY).finally(() => { running = null })
+      running ||= fetchActivities(env.GARMIN_API_KEY).finally(() => { running = null })
       const cache = await running
       const warning = cache.skipped
-        ? `Garmin did not send the route of ${cache.skipped} swim(s). Refresh later to try again.`
+        ? `Garmin did not send the route of ${cache.skipped} activities. Refresh later to try again.`
         : undefined
-      return send(res, 200, { fetched_at: cache.fetched_at, swims: cache.swims, warning })
+      return send(res, 200, {
+        fetched_at: cache.fetched_at,
+        profile: cache.profile,
+        activities: cache.activities,
+        warning,
+      })
     } catch (err) {
       if (err instanceof RateLimitError) return send(res, 429, { error: err.message })
       if (err instanceof AuthError) return send(res, 401, { error: err.message })

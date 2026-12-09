@@ -1,12 +1,12 @@
 import { useEffect, useRef, useState } from 'react'
 import mapboxgl from 'mapbox-gl'
-import SwimCard from './SwimCard.jsx'
-import { toStartPoints } from './data.js'
+import ActivityCard from './ActivityCard.jsx'
+import { toStartPoints, sportColorExpression } from './data.js'
 
 const TOKEN = import.meta.env.VITE_MAPBOX_TOKEN
 const ROUTE_ZOOM = 9 // routes appear (and markers hide) from this zoom
 const SPIN_MAX_ZOOM = 5 // auto-spin only when zoomed out
-const GLOW = '#3ee0ff'
+const CLUSTER_COLOR = '#e8f4ff'
 
 function routeBounds(feature) {
   const bounds = new mapboxgl.LngLatBounds()
@@ -14,12 +14,15 @@ function routeBounds(feature) {
   return bounds
 }
 
-export default function Globe({ swims }) {
+export default function Globe({ activities }) {
   const containerRef = useRef(null)
   const mapRef = useRef(null)
+  const dataRef = useRef(activities)
   const [selected, setSelected] = useState(null)
 
+  dataRef.current = activities
 
+  // Create the map once.
   useEffect(() => {
     if (!TOKEN) return
     mapboxgl.accessToken = TOKEN
@@ -95,44 +98,46 @@ export default function Globe({ swims }) {
         firstSymbol,
       )
 
-      // Clustered start points.
-      map.addSource('swim-points', {
+      // Clustered start points. Clusters mix sports, so they use one color;
+      // single points use their sport's color.
+      map.addSource('activity-points', {
         type: 'geojson',
-        data: toStartPoints(swims),
+        data: toStartPoints(dataRef.current),
         cluster: true,
         clusterRadius: 45,
         clusterMaxZoom: ROUTE_ZOOM - 1,
       })
       const radius = ['case', ['has', 'point_count'], ['step', ['get', 'point_count'], 12, 10, 16, 50, 22], 6]
+      const pointColor = ['case', ['has', 'point_count'], CLUSTER_COLOR, sportColorExpression]
       map.addLayer({
         id: 'points-glow',
         type: 'circle',
-        source: 'swim-points',
+        source: 'activity-points',
         maxzoom: ROUTE_ZOOM,
         paint: {
-          'circle-color': GLOW,
+          'circle-color': pointColor,
           'circle-radius': ['*', radius, 2.4],
           'circle-blur': 1,
-          'circle-opacity': 0.45,
+          'circle-opacity': 0.4,
         },
       })
       map.addLayer({
         id: 'points',
         type: 'circle',
-        source: 'swim-points',
+        source: 'activity-points',
         maxzoom: ROUTE_ZOOM,
         paint: {
-          'circle-color': ['case', ['has', 'point_count'], GLOW, '#e8fbff'],
+          'circle-color': pointColor,
           'circle-radius': radius,
-          'circle-stroke-color': GLOW,
-          'circle-stroke-width': 1.5,
+          'circle-stroke-color': '#ffffff',
+          'circle-stroke-width': ['case', ['has', 'point_count'], 0, 1],
           'circle-opacity': 0.9,
         },
       })
       map.addLayer({
         id: 'cluster-count',
         type: 'symbol',
-        source: 'swim-points',
+        source: 'activity-points',
         maxzoom: ROUTE_ZOOM,
         filter: ['has', 'point_count'],
         layout: { 'text-field': ['get', 'point_count_abbreviated'], 'text-size': 12 },
@@ -140,41 +145,41 @@ export default function Globe({ swims }) {
       })
 
       // Routes.
-      map.addSource('swim-routes', { type: 'geojson', data: swims })
+      map.addSource('activity-routes', { type: 'geojson', data: dataRef.current })
       map.addLayer({
         id: 'routes-glow',
         type: 'line',
-        source: 'swim-routes',
+        source: 'activity-routes',
         minzoom: ROUTE_ZOOM,
         layout: { 'line-cap': 'round', 'line-join': 'round' },
-        paint: { 'line-color': GLOW, 'line-width': 10, 'line-blur': 8, 'line-opacity': 0.5 },
+        paint: { 'line-color': sportColorExpression, 'line-width': 10, 'line-blur': 8, 'line-opacity': 0.5 },
       })
       map.addLayer({
         id: 'routes',
         type: 'line',
-        source: 'swim-routes',
+        source: 'activity-routes',
         minzoom: ROUTE_ZOOM,
         layout: { 'line-cap': 'round', 'line-join': 'round' },
-        paint: { 'line-color': GLOW, 'line-width': 3 },
+        paint: { 'line-color': sportColorExpression, 'line-width': 3 },
       })
 
       spin()
     })
 
     // --- Clicks ---
-    const findSwim = (id) => swims.features.find((f) => f.properties.id === id)
+    const findActivity = (id) => dataRef.current.features.find((f) => f.properties.id === id)
 
     map.on('click', 'points', (e) => {
       const f = e.features[0]
       if (f.properties.cluster) {
-        map.getSource('swim-points').getClusterExpansionZoom(f.properties.cluster_id, (err, zoom) => {
+        map.getSource('activity-points').getClusterExpansionZoom(f.properties.cluster_id, (err, zoom) => {
           if (!err) map.easeTo({ center: f.geometry.coordinates, zoom: zoom + 0.5 })
         })
       } else {
-        setSelected(findSwim(f.properties.id))
+        setSelected(findActivity(f.properties.id))
       }
     })
-    map.on('click', 'routes', (e) => setSelected(findSwim(e.features[0].properties.id)))
+    map.on('click', 'routes', (e) => setSelected(findActivity(e.features[0].properties.id)))
     for (const layer of ['points', 'routes']) {
       map.on('mouseenter', layer, () => { map.getCanvas().style.cursor = 'pointer' })
       map.on('mouseleave', layer, () => { map.getCanvas().style.cursor = '' })
@@ -184,19 +189,28 @@ export default function Globe({ swims }) {
       map.remove()
       mapRef.current = null
     }
-  }, [swims])
+  }, [])
 
-  // Highlight the selected route.
+  // New data (for example another sport filter): update the sources in place.
+  useEffect(() => {
+    const map = mapRef.current
+    setSelected((s) => (s && activities.features.some((f) => f.properties.id === s.properties.id) ? s : null))
+    if (!map?.getSource('activity-routes')) return
+    map.getSource('activity-points').setData(toStartPoints(activities))
+    map.getSource('activity-routes').setData(activities)
+  }, [activities])
+
+  // Highlight the selected route in white.
   useEffect(() => {
     const map = mapRef.current
     if (!map?.getLayer('routes')) return
     map.setPaintProperty('routes', 'line-color', [
-      'case', ['==', ['get', 'id'], selected?.properties.id ?? ''], '#ffffff', GLOW,
+      'case', ['==', ['get', 'id'], selected?.properties.id ?? ''], '#ffffff', sportColorExpression,
     ])
   }, [selected])
 
-  function zoomTo(swim) {
-    mapRef.current?.fitBounds(routeBounds(swim), { padding: 80, maxZoom: 17, duration: 3000 })
+  function zoomTo(activity) {
+    mapRef.current?.fitBounds(routeBounds(activity), { padding: 80, maxZoom: 17, duration: 3000 })
   }
 
   if (!TOKEN) {
@@ -215,7 +229,9 @@ export default function Globe({ swims }) {
   return (
     <>
       <div ref={containerRef} className="map" />
-      {selected && <SwimCard swim={selected} onZoom={zoomTo} onClose={() => setSelected(null)} />}
+      {selected && (
+        <ActivityCard activity={selected} onZoom={zoomTo} onClose={() => setSelected(null)} />
+      )}
     </>
   )
 }
