@@ -1,12 +1,61 @@
 import { useEffect, useRef, useState } from 'react'
 import mapboxgl from 'mapbox-gl'
 import ActivityCard from './ActivityCard.jsx'
-import { toStartPoints, sportColorExpression } from './data.js'
+import { toStartPoints, toRouteEnds, sportColorExpression } from './data.js'
 
 const TOKEN = import.meta.env.VITE_MAPBOX_TOKEN
 const ROUTE_ZOOM = 9 // routes appear (and markers hide) from this zoom
 const SPIN_MAX_ZOOM = 5 // auto-spin only when zoomed out
 const CLUSTER_COLOR = '#e8f4ff'
+const ICON_PX = 22 // icon size in CSS pixels
+
+// Start (green, play sign), finish (checkered flag disc) and loop (start and
+// finish at one point: checkered disc with a green ring) icons, drawn on a canvas.
+function drawEndIcon(kind) {
+  const ratio = 2
+  const size = ICON_PX * ratio
+  const canvas = document.createElement('canvas')
+  canvas.width = canvas.height = size
+  const ctx = canvas.getContext('2d')
+  const c = size / 2
+  const r = size / 2 - 2 * ratio
+  ctx.shadowColor = 'rgba(0, 0, 0, 0.6)'
+  ctx.shadowBlur = 3 * ratio
+  ctx.beginPath()
+  ctx.arc(c, c, r, 0, Math.PI * 2)
+  ctx.fillStyle = kind === 'start' ? '#22c55e' : '#ffffff'
+  ctx.fill()
+  ctx.shadowBlur = 0
+  if (kind === 'start') {
+    ctx.beginPath()
+    ctx.moveTo(c - r * 0.3, c - r * 0.45)
+    ctx.lineTo(c + r * 0.5, c)
+    ctx.lineTo(c - r * 0.3, c + r * 0.45)
+    ctx.closePath()
+    ctx.fillStyle = '#ffffff'
+    ctx.fill()
+  } else {
+    // Checkered pattern inside the disc.
+    ctx.save()
+    ctx.beginPath()
+    ctx.arc(c, c, r, 0, Math.PI * 2)
+    ctx.clip()
+    const cell = (r * 2) / 4
+    ctx.fillStyle = '#111111'
+    for (let i = 0; i < 4; i++) {
+      for (let j = 0; j < 4; j++) {
+        if ((i + j) % 2) ctx.fillRect(c - r + i * cell, c - r + j * cell, cell, cell)
+      }
+    }
+    ctx.restore()
+  }
+  ctx.lineWidth = (kind === 'loop' ? 3 : 1.5) * ratio
+  ctx.strokeStyle = kind === 'loop' ? '#22c55e' : '#ffffff'
+  ctx.beginPath()
+  ctx.arc(c, c, r, 0, Math.PI * 2)
+  ctx.stroke()
+  return { image: ctx.getImageData(0, 0, size, size), ratio }
+}
 
 function routeBounds(feature) {
   const bounds = new mapboxgl.LngLatBounds()
@@ -14,10 +63,12 @@ function routeBounds(feature) {
   return bounds
 }
 
-export default function Globe({ activities, picks, onToggleChoice }) {
+export default function Globe({ activities, picks, onToggleChoice, focus }) {
   const containerRef = useRef(null)
   const mapRef = useRef(null)
   const dataRef = useRef(activities)
+  const stopSpinRef = useRef(() => {})
+  const pulseRef = useRef(null)
   const [selected, setSelected] = useState(null)
 
   dataRef.current = activities
@@ -49,6 +100,7 @@ export default function Globe({ activities, picks, onToggleChoice }) {
       spinning = false
       map.stop()
     }
+    stopSpinRef.current = stopSpin
     map.on('mousedown', stopSpin)
     map.on('touchstart', stopSpin)
     map.on('wheel', stopSpin)
@@ -163,6 +215,27 @@ export default function Globe({ activities, picks, onToggleChoice }) {
         paint: { 'line-color': sportColorExpression, 'line-width': 3 },
       })
 
+      // Start and finish icons. They show only for the selected route.
+      for (const kind of ['start', 'finish', 'loop']) {
+        const { image, ratio } = drawEndIcon(kind)
+        map.addImage(`route-${kind}`, image, { pixelRatio: ratio })
+      }
+      map.addSource('route-ends', { type: 'geojson', data: toRouteEnds(dataRef.current) })
+      map.addLayer({
+        id: 'route-ends',
+        type: 'symbol',
+        source: 'route-ends',
+        minzoom: ROUTE_ZOOM,
+        filter: ['==', ['get', 'id'], ''],
+        layout: {
+          'icon-image': ['concat', 'route-', ['get', 'end']],
+          'icon-size': ['interpolate', ['linear'], ['zoom'], ROUTE_ZOOM, 0.7, 15, 1],
+          'icon-allow-overlap': true,
+          // Finish under start, so a route that ends near its start still shows the start.
+          'symbol-sort-key': ['match', ['get', 'end'], 'finish', 0, 1],
+        },
+      })
+
       spin()
     })
 
@@ -198,16 +271,37 @@ export default function Globe({ activities, picks, onToggleChoice }) {
     if (!map?.getSource('activity-routes')) return
     map.getSource('activity-points').setData(toStartPoints(activities))
     map.getSource('activity-routes').setData(activities)
+    map.getSource('route-ends').setData(toRouteEnds(activities))
   }, [activities])
 
-  // Highlight the selected route in white.
+  // Highlight the selected route in white and show its start and finish icons.
   useEffect(() => {
     const map = mapRef.current
     if (!map?.getLayer('routes')) return
+    map.setFilter('route-ends', ['==', ['get', 'id'], selected?.properties.id ?? ''])
     map.setPaintProperty('routes', 'line-color', [
       'case', ['==', ['get', 'id'], selected?.properties.id ?? ''], '#ffffff', sportColorExpression,
     ])
   }, [selected])
+
+  // Top places card: a hover turns the globe to the place and shows a pulse
+  // ring there; a click flies down to it.
+  useEffect(() => {
+    const map = mapRef.current
+    if (!map) return
+    pulseRef.current?.remove()
+    pulseRef.current = null
+    if (!focus) return
+    stopSpinRef.current()
+    if (focus.fly) {
+      map.flyTo({ center: focus.center, zoom: 12.5, duration: 3000, essential: true })
+      return
+    }
+    const el = document.createElement('div')
+    el.className = 'place-pulse'
+    pulseRef.current = new mapboxgl.Marker({ element: el }).setLngLat(focus.center).addTo(map)
+    map.easeTo({ center: focus.center, duration: 900 })
+  }, [focus])
 
   function zoomTo(activity) {
     mapRef.current?.fitBounds(routeBounds(activity), { padding: 80, maxZoom: 17, duration: 3000 })

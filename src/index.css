@@ -208,3 +208,90 @@ code { background: rgba(255, 255, 255, 0.08); padding: 1px 5px; border-radius: 4
   position: absolute; top: 10px; right: 12px;
   background: none; border: 0; color: #9fb4c8; font-size: 22px; cursor: pointer;
 }
+
+/* Top places: the "N locations" stat and its card. */
+/* The card is placed against the stats bar (centered), and the stats bar
+   stacks above the chip rows, so the card covers them. */
+.stats { position: relative; z-index: 2; }
+.loc {
+  background: none; border: 0; color: inherit; font: inherit; cursor: default;
+  border-radius: 999px; padding: 2px 8px; margin: -2px -8px; transition: background 0.2s;
+}
+.loc.enabled { cursor: pointer; text-decoration: underline dotted #9fb4c8; text-underline-offset: 4px; }
+.loc.enabled:hover, .loc.enabled.open { background: rgba(62, 224, 255, 0.12); }
+.places-card {
+  position: absolute;
+  top: calc(100% + 10px);
+  left: 50%;
+  width: min(380px, calc(100vw - 24px));
+  transform: translate(-50%, -8px) scale(0.98);
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity 0.22s ease, transform 0.22s ease;
+  background: rgba(10, 16, 30, 0.96);
+  backdrop-filter: blur(14px);
+  border: 1px solid #1d2a44;
+  border-radius: 16px;
+  padding: 16px 16px 12px;
+  box-shadow: 0 20px 50px -10px rgba(0, 0, 0, 0.6), 0 0 0 1px color-mix(in srgb, var(--sport) 25%, transparent);
+  white-space: normal;
+  text-align: left;
+  z-index: 5;
+}
+/* A bridge over the gap, so the hover does not end between the stat and the card. */
+.places-card::before { content: ''; position: absolute; left: 0; right: 0; top: -12px; height: 12px; }
+.places-card.open { opacity: 1; transform: translate(-50%, 0) scale(1); pointer-events: auto; }
+.places-card h3 {
+  margin: 0 0 12px; font-size: 12px; letter-spacing: 0.08em; text-transform: uppercase; color: var(--sport);
+  display: flex; justify-content: space-between;
+}
+.places-card h3 span { color: #9fb4c8; letter-spacing: 0; text-transform: none; font-weight: 400; }
+.place-row {
+  display: grid; grid-template-columns: 34px 1fr auto; gap: 4px 10px; align-items: center; width: 100%;
+  padding: 10px 8px; border: 0; border-radius: 10px; background: none; color: inherit; font: inherit; text-align: left;
+  cursor: pointer; opacity: 0; transform: translateY(6px);
+  animation: place-rise 0.35s ease forwards; transition: background 0.2s;
+}
+.place-row:nth-of-type(2) { animation-delay: 0.05s; }
+.place-row:nth-of-type(3) { animation-delay: 0.1s; }
+@keyframes place-rise { to { opacity: 1; transform: none; } }
+.place-row:hover { background: color-mix(in srgb, var(--sport) 12%, transparent); }
+.place-row .rank {
+  grid-row: span 2; font-size: 26px; font-weight: 800; text-align: center; color: var(--sport);
+  font-variant-numeric: tabular-nums;
+}
+.place-row:first-of-type .rank { text-shadow: 0 0 12px var(--sport); }
+.place-row:not(:first-of-type) .rank { opacity: 0.65; }
+.place-row .name { font-weight: 600; }
+.place-row .name small { color: #9fb4c8; font-weight: 400; }
+.place-row .count { text-align: right; font-size: 13px; color: #9fb4c8; font-variant-numeric: tabular-nums; }
+.place-row .count b { color: #e6f1f7; font-size: 15px; }
+.place-row .bar { grid-column: 2 / 4; height: 4px; background: #1d2a44; border-radius: 4px; overflow: hidden; }
+.place-row .bar i {
+  display: block; height: 100%; width: var(--w); border-radius: 4px; background: var(--sport);
+  box-shadow: 0 0 8px var(--sport); animation: place-bar 0.6s cubic-bezier(0.2, 0.8, 0.2, 1) 0.15s backwards;
+}
+@keyframes place-bar { from { width: 0; } }
+.places-card .foot { margin: 6px 8px 0; font-size: 12px; color: #9fb4c8; }
+.places-card .hint { padding: 8px; color: #9fb4c8; font-size: 14px; }
+.place-pulse {
+  width: 12px; height: 12px; border-radius: 50%; background: #fff; box-shadow: 0 0 12px #fff;
+}
+.place-pulse::after {
+  content: ''; position: absolute; inset: -12px; border-radius: 50%; border: 2px solid #fff;
+  animation: place-pulse 1.4s ease-out infinite;
+}
+@keyframes place-pulse { from { transform: scale(0.4); opacity: 1; } to { transform: scale(1.8); opacity: 0; } }
+
+/* Rename a top place. */
+.place-row .edit {
+  background: none; border: 0; color: #9fb4c8; font: inherit; font-size: 13px; cursor: pointer;
+  padding: 0 4px; margin-left: 2px; opacity: 0; transition: opacity 0.15s;
+}
+.place-row:hover .edit, .place-row .edit:focus-visible { opacity: 1; }
+.place-row .edit:hover { color: var(--sport); }
+@media (hover: none) { .place-row .edit { opacity: 1; } }
+.place-row .rename {
+  width: 100%; background: rgba(255, 255, 255, 0.06); border: 1px solid var(--sport); border-radius: 6px;
+  color: #e6f1f7; font: inherit; font-weight: 600; padding: 2px 6px; outline: none;
+}

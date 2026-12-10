@@ -26,8 +26,9 @@ function formatStart([lon, lat]) {
 function badgesOf(pick) {
   if (!pick) return []
   const badges = []
-  if (pick.best) badges.push('Personal best')
+  if (pick.best) badges.push(pick.loop ? 'Fastest' : 'Personal best')
   if (pick.longest) badges.push('Longest')
+  if (pick.stacked) badges.push('Under a faster route')
   if (pick.pinned) badges.push('Pinned')
   if (pick.hidden) badges.push('Hidden')
   return badges
@@ -48,7 +49,7 @@ export default function ActivityCard({ activity, pick, onToggleChoice, onZoom, o
       {badgesOf(pick).length > 0 && (
         <p className="badges">
           {badgesOf(pick).map((b) => (
-            <span key={b} className={`badge ${b === 'Hidden' ? 'off' : ''}`}>
+            <span key={b} className={`badge ${b === 'Hidden' || b === 'Under a faster route' ? 'off' : ''}`}>
               {b}
             </span>
           ))}
@@ -57,7 +58,7 @@ export default function ActivityCard({ activity, pick, onToggleChoice, onZoom, o
       <p className="muted">{formatDate(p.date)}</p>
       <div className="card-stats">
         <div>
-          <span>{formatDistance(p.distance_km, p.activity_type)}</span>
+          <span>{formatDistance(p.distance_km, p.activity_type === 'swim' ? 'yd' : 'mi')}</span>
           <small>Distance</small>
         </div>
         <div>

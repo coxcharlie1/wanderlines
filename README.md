@@ -65,18 +65,32 @@ Each Garmin activity type goes into one sport (`sportOf` in `server/garmin.js`):
 | Run | `running`, `trail_running` | orange | miles |
 | Ride | `cycling`, `road_biking`, `mountain_biking` | yellow | miles |
 | Hike | `hiking`, `walking` | green | miles |
-| Swim | `open_water_swimming` | cyan | yards |
+| Swim | `open_water_swimming` | cyan | yards on the route card, miles in the totals |
 | Other | everything else with GPS | violet | miles |
 
 The chips under the stats bar filter the globe by sport.
+
+### Top places
+
+The stats bar counts **locations**: all activities that start within 1 km of the first activity there (`groupLocations` in `src/data.js`). With one sport selected, a hover over (or a tap on) the locations count opens the **Top places** card (`src/TopPlaces.jsx`): the 3 places with the most activities of that sport. A hover on a place turns the globe to it; a click flies there.
+
+Place names come from Mapbox with the same token as the map (`src/placeNames.js`), and are cached in the browser's localStorage:
+
+- Land sports: the neighborhood or town (Geocoding API v6, reverse).
+- Swims: the nearest named park or beach within 600 m (Tilequery API on Mapbox Streets), else the neighborhood or town.
+
+The ✎ button next to a place name gives the place your own name (Enter saves, Escape cancels, an empty name goes back to the Mapbox name). The names are saved in `.data/choices.json` under `names`, keyed by the place's center (`<lon>,<lat>` with 3 decimals).
 
 ### Best routes
 
 Many activities repeat the same route, so the globe shows only the best routes by default (`pickRoutes` in `src/data.js`):
 
-- A **place** is all activities of one sport that start within 300 m of the first activity there.
-- For each place, the globe shows the **longest** route and the **personal best**: the fastest time on a route of at least 90% of the longest distance. Often this is the same route.
-- **Pin** on the route card always shows a route. **Hide** leaves it out, and the next route takes its place. The choices are saved in `.data/choices.json` through `GET`/`PUT /api/choices` (`server/choices.js`).
+- A **place** is all activities of one sport that start within 300 m and end within 300 m of the first activity there. So a route to a new area gets its own place, even from a known start.
+- A loop or an out-and-back place (it ends where it started) shows only its fastest route, by average pace.
+- A one-way place shows the longest route and the personal best: the fastest time on a route of at least 90% of the longest distance. Often these are the same route.
+- A chosen route that lies on top of a faster route of the same sport (80% of its points within 100 m) does not show, so lines do not stack.
+- When you click a route, it shows a green start icon and a checkered finish icon. A route that ends within 60 m of its start shows one checkered icon with a green ring.
+- **Pin** on the route card always shows a route. **Hide** leaves it out, and the next route takes its place. The choices are saved in `.data/choices.json` (with the place names) through `GET`/`PUT /api/choices` (`server/choices.js`).
 - **All routes** shows every route. The totals in the stats bar always count all activities. The **i** button explains this to visitors.
 
 Garmin does not publish rate limits for the Personal API. The server sends at most 3 requests at a time. If Garmin answers with HTTP 429, the app shows a message and keeps the activities it loaded. If a track times out after 3 tries, that activity is skipped and the next refresh tries it again.

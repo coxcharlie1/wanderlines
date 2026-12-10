@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useState } from 'react'
 import Globe from './Globe.jsx'
 import SportIcon from './SportIcon.jsx'
+import TopPlaces from './TopPlaces.jsx'
 import {
   SPORTS,
   loadActivities,
@@ -14,6 +15,7 @@ import {
   saveChoices,
   SAME_PLACE_M,
   BEST_DISTANCE_SHARE,
+  STACKED_M,
 } from './data.js'
 
 export default function App() {
@@ -22,8 +24,9 @@ export default function App() {
   const [notice, setNotice] = useState('')
   const [sport, setSport] = useState('all')
   const [view, setView] = useState('best') // 'best' | 'all'
-  const [choices, setChoices] = useState({ pinned: [], hidden: [] })
+  const [choices, setChoices] = useState({ pinned: [], hidden: [], names: {} })
   const [about, setAbout] = useState(false)
+  const [focus, setFocus] = useState(null) // { center, fly } from the Top places card
 
   async function run(load) {
     setBusy(true)
@@ -53,13 +56,25 @@ export default function App() {
 
   // Pin or hide a route, or undo it. `kind` is 'pinned' or 'hidden'; a route
   // cannot be both.
-  async function toggleChoice(id, kind) {
+  function toggleChoice(id, kind) {
     const other = kind === 'pinned' ? 'hidden' : 'pinned'
     const on = !choices[kind].includes(id)
-    const next = {
+    updateChoices({
+      ...choices,
       [kind]: on ? [...choices[kind], id] : choices[kind].filter((x) => x !== id),
       [other]: choices[other].filter((x) => x !== id),
-    }
+    })
+  }
+
+  // Give a place your own name; an empty name goes back to the Mapbox name.
+  function renamePlace(key, name) {
+    const names = { ...choices.names }
+    if (name.trim()) names[key] = name.trim()
+    else delete names[key]
+    updateChoices({ ...choices, names })
+  }
+
+  async function updateChoices(next) {
     const before = choices
     setChoices(next)
     try {
@@ -104,7 +119,7 @@ export default function App() {
   const sports = Object.keys(SPORTS).filter((key) => counts[key])
   return (
     <>
-      <Globe activities={onGlobe} picks={picks} onToggleChoice={toggleChoice} />
+      <Globe activities={onGlobe} picks={picks} onToggleChoice={toggleChoice} focus={focus} />
       <div className="topbar">
         <div className="stats">
           {state.profile?.name && (
@@ -114,8 +129,16 @@ export default function App() {
             </span>
           )}
           <span><b>{stats.count}</b> {stats.count === 1 ? 'activity' : 'activities'}</span>
-          <span><b>{formatDistance(stats.distanceKm, sport)}</b></span>
-          <span><b>{stats.locations}</b> locations</span>
+          <span><b>{formatDistance(stats.distanceKm)}</b></span>
+          <TopPlaces
+            sport={sport}
+            locations={stats.locations}
+            total={stats.count}
+            onPreview={(center) => setFocus(center && { center, fly: false })}
+            onFly={(center) => setFocus({ center, fly: true })}
+            customNames={choices.names}
+            onRename={renamePlace}
+          />
           <button
             className="link"
             disabled={busy}
@@ -162,23 +185,24 @@ export default function App() {
             </button>
             <h2>Which routes show on the globe?</h2>
             <p>
-              Many activities follow the same route. So the <b>Best routes</b> view shows at most two routes for each
-              place:
+              Many activities follow the same route. So the <b>Best routes</b> view shows only a few routes for each
+              place. A place is all the activities of one sport that start within {SAME_PLACE_M} m and end within{' '}
+              {SAME_PLACE_M} m of each other.
             </p>
             <ul>
               <li>
-                <b>Longest:</b> the longest route that starts at this place.
+                <b>Loops and out-and-back routes</b> (they end where they started) show only the fastest route, by
+                average pace.
               </li>
               <li>
-                <b>Personal best:</b> the fastest time on a route of about the same distance as the longest (at
-                least {Math.round(BEST_DISTANCE_SHARE * 100)}% of its distance). Often this is the longest route
-                itself.
+                <b>One-way routes</b> show the longest route and the personal best: the fastest time on a route of at
+                least {Math.round(BEST_DISTANCE_SHARE * 100)}% of the longest distance.
+              </li>
+              <li>
+                A route that lies on top of a faster route (within {STACKED_M} m) does not show, so lines do not stack.
               </li>
             </ul>
-            <p>
-              A place is all the activities of one sport that start within {SAME_PLACE_M} m of each other.
-              The athlete can also pin a route to always show it, or hide a route.
-            </p>
+            <p>The athlete can also pin a route to always show it, or hide a route.</p>
             <p>
               The totals at the top count all activities. <b>All routes</b> shows every route.
             </p>

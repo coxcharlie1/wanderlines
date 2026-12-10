@@ -31,6 +31,7 @@ export const saveToken = (token) => writeJson(TOKEN, token)
 export const readActivityCache = () => readJson(ACTIVITIES)
 export const saveActivityCache = (cache) => writeJson(ACTIVITIES, cache)
 
-// { pinned: [id], hidden: [id] }: the owner's own choice of routes to show.
-export const readChoices = async () => (await readJson(CHOICES)) || { pinned: [], hidden: [] }
+// { pinned: [id], hidden: [id], names: { "<lon>,<lat>": name } }: the owner's
+// own choice of routes to show, and their own names for places.
+export const readChoices = async () => ({ pinned: [], hidden: [], names: {}, ...(await readJson(CHOICES)) })
 export const saveChoices = (choices) => writeJson(CHOICES, choices)
