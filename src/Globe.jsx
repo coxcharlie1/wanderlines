@@ -215,6 +215,16 @@ export default function Globe({ activities, picks, onToggleChoice, focus }) {
         paint: { 'line-color': sportColorExpression, 'line-width': 3 },
       })
 
+      // A wide line that you cannot see, so a route is easy to click.
+      map.addLayer({
+        id: 'routes-hit',
+        type: 'line',
+        source: 'activity-routes',
+        minzoom: ROUTE_ZOOM,
+        layout: { 'line-cap': 'round', 'line-join': 'round' },
+        paint: { 'line-color': '#000000', 'line-width': 22, 'line-opacity': 0 },
+      })
+
       // Start and finish icons. They show only for the selected route.
       for (const kind of ['start', 'finish', 'loop']) {
         const { image, ratio } = drawEndIcon(kind)
@@ -252,8 +262,8 @@ export default function Globe({ activities, picks, onToggleChoice, focus }) {
         setSelected(findActivity(f.properties.id))
       }
     })
-    map.on('click', 'routes', (e) => setSelected(findActivity(e.features[0].properties.id)))
-    for (const layer of ['points', 'routes']) {
+    map.on('click', 'routes-hit', (e) => setSelected(findActivity(e.features[0].properties.id)))
+    for (const layer of ['points', 'routes-hit']) {
       map.on('mouseenter', layer, () => { map.getCanvas().style.cursor = 'pointer' })
       map.on('mouseleave', layer, () => { map.getCanvas().style.cursor = '' })
     }

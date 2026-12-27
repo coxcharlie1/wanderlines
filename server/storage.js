@@ -35,3 +35,25 @@ export const saveActivityCache = (cache) => writeJson(ACTIVITIES, cache)
 // own choice of routes to show, and their own names for places.
 export const readChoices = async () => ({ pinned: [], hidden: [], names: {}, ...(await readJson(CHOICES)) })
 export const saveChoices = (choices) => writeJson(CHOICES, choices)
+
+// ---------- Strava (one folder, one file per athlete) ----------
+const STRAVA_DIR = join(DIR, 'strava')
+const stravaFile = (name) => join(STRAVA_DIR, name)
+const safeId = (id) => String(id).replace(/[^0-9a-z]/gi, '')
+
+async function writeStravaJson(name, value) {
+  await mkdir(STRAVA_DIR, { recursive: true })
+  await writeFile(stravaFile(name), JSON.stringify(value), { mode: 0o600 })
+}
+
+// { <session id>: <athlete id> }
+export const readStravaSessions = async () => (await readJson(stravaFile('sessions.json'))) || {}
+export const saveStravaSessions = (sessions) => writeStravaJson('sessions.json', sessions)
+
+// { id, access_token, refresh_token, expires_at, profile: { name, image_url } }
+export const readStravaAthlete = (id) => readJson(stravaFile(`athlete-${safeId(id)}.json`))
+export const saveStravaAthlete = (id, athlete) => writeStravaJson(`athlete-${safeId(id)}.json`, athlete)
+
+// { fetched_at, full_fetch_at, profile, activities: FeatureCollection }
+export const readStravaActivities = (id) => readJson(stravaFile(`activities-${safeId(id)}.json`))
+export const saveStravaActivities = (id, cache) => writeStravaJson(`activities-${safeId(id)}.json`, cache)

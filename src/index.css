@@ -295,3 +295,55 @@ code { background: rgba(255, 255, 255, 0.08); padding: 1px 5px; border-radius: 4
   width: 100%; background: rgba(255, 255, 255, 0.06); border: 1px solid var(--sport); border-radius: 6px;
   color: #e6f1f7; font: inherit; font-weight: 600; padding: 2px 6px; outline: none;
 }
+
+/* Strava (feature flag strava_connect). */
+.strava-connect {
+  display: inline-block; margin: 8px 0 4px; padding: 12px 22px; border-radius: 8px;
+  background: #fc4c02; color: #fff; font-weight: 700; text-decoration: none;
+}
+.strava-connect:hover { background: #e34402; }
+.small { font-size: 13px; }
+.chip-gap { width: 1px; align-self: stretch; margin: 2px 4px; background: #1d2a44; }
+.chip.source.active { border-color: var(--sport); }
+.muted-link { color: #9fb4c8; }
+.strava-link { color: #fc4c02; }
+.powered-by {
+  position: absolute; right: 8px; bottom: 28px; font-size: 11px; font-weight: 700; letter-spacing: 0.04em;
+  color: #fc4c02; background: rgba(10, 16, 30, 0.8); border-radius: 4px; padding: 2px 6px;
+}
+
+/* Photos of the activity, at the top of the card: one large photo and
+   thumbnails of all photos. */
+.card-photos { margin: -6px -6px 12px; }
+.card-photos.loading {
+  height: 180px; border-radius: 10px;
+  background: linear-gradient(90deg, #111a2c, #1a2640, #111a2c); background-size: 200% 100%;
+  animation: photo-wait 1.2s linear infinite;
+}
+@keyframes photo-wait { to { background-position: -200% 0; } }
+.photo-main { position: relative; display: block; }
+.photo-main img { display: block; width: 100%; height: 190px; object-fit: cover; border-radius: 10px; }
+.photo-count {
+  position: absolute; left: 8px; bottom: 8px; font-size: 11px; font-weight: 600;
+  background: rgba(10, 16, 30, 0.75); color: #e6f1f7; border-radius: 999px; padding: 2px 8px;
+}
+.video::after {
+  content: '▶'; position: absolute; inset: 0; display: grid; place-items: center;
+  color: #fff; font-size: 28px; text-shadow: 0 0 12px rgba(0, 0, 0, 0.8); pointer-events: none;
+}
+.photo-thumbs { display: flex; gap: 6px; margin-top: 6px; overflow-x: auto; scrollbar-width: none; }
+.photo-thumbs::-webkit-scrollbar { display: none; }
+.photo-thumbs button {
+  position: relative; flex: 0 0 52px; height: 52px; padding: 0; border: 2px solid transparent;
+  border-radius: 8px; overflow: hidden; background: none; cursor: pointer; opacity: 0.65; transition: opacity 0.15s;
+}
+.photo-thumbs button:hover { opacity: 1; }
+.photo-thumbs button.active { border-color: #3ee0ff; opacity: 1; }
+.photo-thumbs img { width: 100%; height: 100%; object-fit: cover; display: block; }
+.photo-thumbs .video::after { font-size: 16px; }
+.card { max-height: calc(100% - 48px); overflow-y: auto; }
+/* The close button stays on top of a photo. */
+.card .close {
+  z-index: 1; width: 28px; height: 28px; line-height: 26px; padding: 0; border-radius: 50%;
+  background: rgba(10, 16, 30, 0.75);
+}

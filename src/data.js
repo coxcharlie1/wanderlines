@@ -1,18 +1,34 @@
 // All browser-side data access goes through this module.
 
-async function request(method) {
-  const res = await fetch('/api/activities', { method })
+// Where the activities come from: your own Garmin account, or the Strava
+// account of the athlete who connected.
+export const SOURCES = {
+  garmin: { label: 'Garmin', url: '/api/activities' },
+  strava: { label: 'Strava', url: '/api/strava/activities' },
+}
+
+async function request(source, method) {
+  const res = await fetch(SOURCES[source].url, { method })
   const body = await res.json().catch(() => ({}))
   if (!res.ok) {
     const err = new Error(body.error || `Request failed (${res.status}).`)
     err.rateLimited = res.status === 429
+    err.connect = Boolean(body.connect) // the athlete must connect with Strava
     throw err
   }
   return body // { fetched_at, profile, activities, warning? }
 }
 
-export const loadActivities = () => request('GET')
-export const refreshActivities = () => request('POST')
+export const loadActivities = (source = 'garmin') => request(source, 'GET')
+export const refreshActivities = (source = 'garmin') => request(source, 'POST')
+export const stravaLogout = () => fetch('/api/strava/logout', { method: 'POST' })
+
+// The photos of a Strava activity: [{ url, caption }].
+export async function loadPhotos(id) {
+  const res = await fetch(`/api/strava/photos/${encodeURIComponent(id)}`)
+  if (!res.ok) return []
+  return (await res.json()).photos || []
+}
 
 // The owner's route choices: { pinned: [id], hidden: [id] }.
 export async function loadChoices() {

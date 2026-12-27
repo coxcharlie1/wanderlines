@@ -1,4 +1,5 @@
-import { SPORTS, formatDistance } from './data.js'
+import { useEffect, useState } from 'react'
+import { SPORTS, formatDistance, loadPhotos } from './data.js'
 import SportIcon from './SportIcon.jsx'
 
 function formatDate(value) {
@@ -34,14 +35,72 @@ function badgesOf(pick) {
   return badges
 }
 
+// The photos of the activity (Strava only), loaded when the card opens.
+function usePhotos(p) {
+  const [photos, setPhotos] = useState([])
+  useEffect(() => {
+    setPhotos([])
+    if (p.source !== 'strava' || !p.photo_count) return
+    let live = true
+    loadPhotos(p.id).then((list) => live && setPhotos(list))
+    return () => {
+      live = false
+    }
+  }, [p.id, p.source, p.photo_count])
+  return photos
+}
+
+// All photos of the activity: one large photo, and a thumbnail for each photo
+// under it. A click on a thumbnail shows it large; a click on the large photo
+// opens it at full size (a video opens on Strava).
+function PhotoGallery({ photos, activity }) {
+  const [index, setIndex] = useState(0)
+  useEffect(() => setIndex(0), [activity.id])
+  if (!photos.length) return <div className="card-photos loading" />
+  const current = photos[Math.min(index, photos.length - 1)]
+  return (
+    <div className="card-photos">
+      <a
+        className={`photo-main ${current.video ? 'video' : ''}`}
+        href={current.video ? activity.source_url : current.url}
+        target="_blank"
+        rel="noreferrer"
+      >
+        <img src={current.url} alt={current.caption || activity.name} />
+        {photos.length > 1 && (
+          <span className="photo-count">
+            {Math.min(index, photos.length - 1) + 1} / {photos.length}
+          </span>
+        )}
+      </a>
+      {photos.length > 1 && (
+        <div className="photo-thumbs">
+          {photos.map((ph, i) => (
+            <button
+              key={ph.url}
+              className={`${i === index ? 'active' : ''} ${ph.video ? 'video' : ''}`}
+              aria-label={`Photo ${i + 1}`}
+              onClick={() => setIndex(i)}
+            >
+              <img src={ph.url} alt="" loading="lazy" />
+            </button>
+          ))}
+        </div>
+      )}
+    </div>
+  )
+}
+
 export default function ActivityCard({ activity, pick, onToggleChoice, onZoom, onClose }) {
   const p = activity.properties
+  const photos = usePhotos(p)
   const sport = SPORTS[p.activity_type] || SPORTS.other
   return (
     <div className="card">
       <button className="close" onClick={onClose} aria-label="Close">
         ×
       </button>
+      {p.photo_count > 0 && <PhotoGallery photos={photos} activity={p} />}
       <p className="sport" style={{ '--sport': sport.color }}>
         <SportIcon sport={p.activity_type} size={14} /> {sport.label}
       </p>
@@ -89,8 +148,13 @@ export default function ActivityCard({ activity, pick, onToggleChoice, onZoom, o
         <button className="button" onClick={() => onZoom(activity)}>
           Zoom to route
         </button>
-        <a className="link" href={p.garmin_url} target="_blank" rel="noreferrer">
-          View on Garmin Connect
+        <a
+          className={p.source === 'strava' ? 'link strava-link' : 'link'}
+          href={p.source_url || p.garmin_url}
+          target="_blank"
+          rel="noreferrer"
+        >
+          {p.source === 'strava' ? 'View on Strava' : 'View on Garmin Connect'}
         </a>
       </div>
     </div>

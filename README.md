@@ -97,6 +97,34 @@ Garmin does not publish rate limits for the Personal API. The server sends at mo
 
 All server-side storage is in `server/storage.js`. Replace that module to move to a database. Delete the `.data` folder to start again from nothing.
 
+## Feature flags
+
+Flags are controlled in [Flagsmith](https://app.flagsmith.com): turn a feature on or off there, then reload the page. There is no code change or restart.
+
+- Put the Flagsmith **client-side environment key** in `.env` as `VITE_FLAGSMITH_ENVIRONMENT_KEY`. This key is public by design.
+- The browser reads the flags before the app starts (`src/flags.js`). The server checks them too (`server/flags.js`, cached for 30 seconds), so a feature that is off cannot be used by a direct request.
+- Without the key, or when Flagsmith cannot be reached, each flag uses its `VITE_FLAG_*` value in `.env`.
+
+| Flagsmith feature | Fallback in `.env` | Feature |
+|---|---|---|
+| `strava_connect` | `VITE_FLAG_STRAVA` | Connect with Strava |
+
+### `strava_connect`: Connect with Strava
+
+Other athletes connect their own Strava account and see their own globe. Garmin and Apple Watch users can sync their watch to Strava.
+
+1. Create an API app at https://www.strava.com/settings/api. Set **Authorization Callback Domain** to `localhost` (later: the public domain). A Strava subscription is necessary to create the app.
+2. Put `STRAVA_CLIENT_ID` and `STRAVA_CLIENT_SECRET` in `.env`, and turn on `strava_connect` in Flagsmith (or set `VITE_FLAG_STRAVA=true`).
+3. Open the app and click **Strava** at the end of the chip row, then **Connect with Strava**.
+
+How it works (`server/strava.js`):
+
+- `GET /api/strava/login` sends the browser to Strava (scope `read,activity:read_all`) with a random `state` cookie. `GET /api/strava/callback` checks the state, trades the code for tokens, and sets an HttpOnly session cookie.
+- `GET /api/strava/activities` reads the athlete's activities with `map.summary_polyline` (200 for each request), so a full globe takes only a few requests. Tokens refresh when less than 1 hour is left.
+- Tokens, sessions and the activity cache are in `.data/strava/` (git-ignored). Strava's API Policy allows a cache of at most 7 days, so after 7 days the app loads everything from Strava again. **Refresh from Strava** adds only the new activities.
+- A new Strava app allows 1 athlete (10 after an upgrade in the Strava dashboard). More needs a review by Strava.
+- Real-time sync with Strava webhooks needs a public URL, so it is not built yet.
+
 ## Data shape
 
 `/api/activities` returns `{ fetched_at, activities }`. `activities` is a GeoJSON FeatureCollection of LineStrings with these properties:

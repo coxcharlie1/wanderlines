@@ -2,8 +2,11 @@ import { useEffect, useMemo, useState } from 'react'
 import Globe from './Globe.jsx'
 import SportIcon from './SportIcon.jsx'
 import TopPlaces from './TopPlaces.jsx'
+import { FLAGS } from './flags.js'
 import {
   SPORTS,
+  SOURCES,
+  stravaLogout,
   loadActivities,
   refreshActivities,
   computeStats,
@@ -18,7 +21,24 @@ import {
   STACKED_M,
 } from './data.js'
 
+const SOURCE_KEY = 'wanderlines:source'
+const STRAVA_NOTICES = {
+  denied: 'You did not allow Wanderlines to see your Strava activities.',
+  scope: 'Wanderlines needs access to your activities. Connect again and keep "View data about your activities" on.',
+  error: 'The Strava login did not work. Please try again.',
+}
+
+// The source at start: ?source=strava after the Strava login, else the last
+// one used. Without the Strava flag, always Garmin.
+function initialSource() {
+  if (!FLAGS.strava) return 'garmin'
+  const params = new URLSearchParams(location.search)
+  if (params.get('source') === 'strava' || params.has('strava')) return 'strava'
+  return localStorage.getItem(SOURCE_KEY) === 'strava' ? 'strava' : 'garmin'
+}
+
 export default function App() {
+  const [source, setSource] = useState(initialSource)
   const [state, setState] = useState({ status: 'loading' })
   const [busy, setBusy] = useState(false)
   const [notice, setNotice] = useState('')
@@ -42,6 +62,10 @@ export default function App() {
       if (result.warning) setNotice(result.warning)
     } catch (err) {
       // Keep showing the activities we have; show the problem as a notice.
+      if (err.connect) {
+        setState({ status: 'connect' })
+        return
+      }
       setState((s) => (s.status === 'ready' ? s : { status: 'error', error: err.message }))
       setNotice(err.message)
     } finally {
@@ -50,9 +74,28 @@ export default function App() {
   }
 
   useEffect(() => {
-    run(loadActivities)
     loadChoices().then(setChoices, (err) => setNotice(err.message))
+    // Show a message from the Strava login, then clean the address bar.
+    const params = new URLSearchParams(location.search)
+    const strava = params.get('strava')
+    if (strava || params.has('source')) {
+      history.replaceState(null, '', location.pathname)
+      if (STRAVA_NOTICES[strava]) setTimeout(() => setNotice(STRAVA_NOTICES[strava]))
+    }
   }, [])
+
+  // Load the activities of the source, and again when it changes.
+  useEffect(() => {
+    localStorage.setItem(SOURCE_KEY, source)
+    setState({ status: 'loading' })
+    setSport('all')
+    run(() => loadActivities(source))
+  }, [source]) // eslint-disable-line react-hooks/exhaustive-deps
+
+  async function disconnectStrava() {
+    await stravaLogout()
+    setState({ status: 'connect' })
+  }
 
   // Pin or hide a route, or undo it. `kind` is 'pinned' or 'hidden'; a route
   // cannot be both.
@@ -97,7 +140,44 @@ export default function App() {
   if (state.status === 'loading') {
     return (
       <div className="center muted">
-        Loading your activities from Garmin Connect… The first load can take a few minutes.
+        Loading your activities from {source === 'strava' ? 'Strava' : 'Garmin Connect'}… The first load can take a
+        few minutes.
+      </div>
+    )
+  }
+  // Garmin or Strava, at the end of the view chips (only with the Strava flag).
+  const sourceSwitch =
+    FLAGS.strava &&
+    Object.entries(SOURCES).map(([key, s]) => (
+      <button
+        key={key}
+        className={`chip source ${source === key ? 'active' : ''}`}
+        style={{ '--sport': key === 'strava' ? '#fc4c02' : '#e8f4ff' }}
+        onClick={() => setSource(key)}
+      >
+        {s.label}
+      </button>
+    ))
+
+  if (state.status === 'connect') {
+    return (
+      <div className="center">
+        <div className="panel">
+          <h1>Wanderlines</h1>
+          <p>Connect your Strava account to see your activities as routes on a 3D globe.</p>
+          <a className="strava-connect" href="/api/strava/login">
+            Connect with Strava
+          </a>
+          <p className="muted small">Wanderlines only reads your activities. You can disconnect at any time.</p>
+          <button className="link" onClick={() => setSource('garmin')}>
+            Back to the Garmin globe
+          </button>
+        </div>
+        {notice && (
+          <div className="notice" onClick={() => setNotice('')}>
+            {notice}
+          </div>
+        )}
       </div>
     )
   }
@@ -107,9 +187,16 @@ export default function App() {
         <div className="panel">
           <h1>Wanderlines</h1>
           <p className="error">{state.error}</p>
-          <button className="button" disabled={busy} onClick={() => run(loadActivities)}>
+          <button className="button" disabled={busy} onClick={() => run(() => loadActivities(source))}>
             Try again
           </button>
+          {FLAGS.strava && (
+            <p>
+              <button className="link" onClick={() => setSource(source === 'strava' ? 'garmin' : 'strava')}>
+                Switch to {source === 'strava' ? 'Garmin' : 'Strava'}
+              </button>
+            </p>
+          )}
         </div>
       </div>
     )
@@ -120,6 +207,7 @@ export default function App() {
   return (
     <>
       <Globe activities={onGlobe} picks={picks} onToggleChoice={toggleChoice} focus={focus} />
+      {source === 'strava' && <div className="powered-by">Powered by Strava</div>}
       <div className="topbar">
         <div className="stats">
           {state.profile?.name && (
@@ -143,10 +231,15 @@ export default function App() {
             className="link"
             disabled={busy}
             title={state.fetchedAt && `Last fetched ${new Date(state.fetchedAt).toLocaleString()}`}
-            onClick={() => run(refreshActivities)}
+            onClick={() => run(() => refreshActivities(source))}
           >
-            {busy ? 'Refreshing…' : 'Refresh from Garmin'}
+            {busy ? 'Refreshing…' : `Refresh from ${SOURCES[source].label}`}
           </button>
+          {source === 'strava' && (
+            <button className="link muted-link" onClick={disconnectStrava}>
+              Disconnect
+            </button>
+          )}
         </div>
         {sports.length > 1 && (
           <div className="filters" role="group" aria-label="Filter by sport">
@@ -175,6 +268,8 @@ export default function App() {
           <button className="chip info" aria-label="About the routes on the globe" onClick={() => setAbout(true)}>
             i
           </button>
+          {sourceSwitch && <span className="chip-gap" aria-hidden="true" />}
+          {sourceSwitch}
         </div>
       </div>
       {about && (
