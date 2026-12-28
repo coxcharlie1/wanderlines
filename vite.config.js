@@ -25,7 +25,9 @@ export default defineConfig(({ mode }) => {
 
   return {
     plugins: [react(), garminApi],
-    server: { port: 5173, strictPort: true },
+    // `.trycloudflare.com`: a Cloudflare quick tunnel, for tests with other
+    // athletes on their own devices (`cloudflared tunnel --url http://localhost:5173`).
+    server: { port: 5173, strictPort: true, allowedHosts: ['.trycloudflare.com'] },
     preview: { port: 5173, strictPort: true },
   }
 })

@@ -347,3 +347,67 @@ code { background: rgba(255, 255, 255, 0.08); padding: 1px 5px; border-radius: 4
   z-index: 1; width: 28px; height: 28px; line-height: 26px; padding: 0; border-radius: 50%;
   background: rgba(10, 16, 30, 0.75);
 }
+
+.refresh-icon { display: none; }
+.disconnect-inline { display: none; }
+.card { z-index: 3; }
+
+/* ---------- Phones ---------- */
+@media (max-width: 640px) {
+  /* Header: full width. The stats wrap onto two lines; the chip rows scroll
+     to the side instead of wrapping. */
+  .topbar {
+    top: max(8px, env(safe-area-inset-top));
+    left: 8px; right: 8px; transform: none; max-width: none; gap: 6px;
+  }
+  .stats {
+    flex-wrap: wrap; justify-content: center; gap: 4px 14px;
+    border-radius: 16px; padding: 8px 12px; font-size: 13px;
+  }
+  .profile { margin-left: 0; padding-right: 0; border-right: 0; flex-basis: 100%; justify-content: center; }
+  .profile img { width: 24px; height: 24px; }
+  .refresh-text { display: none; }
+  .disconnect-end { display: none; }
+  .disconnect-inline { display: inline; font-size: 12px; font-weight: 400; margin-left: 6px; }
+  .refresh-icon { display: inline; font-size: 17px; line-height: 1; }
+  .filters {
+    flex-wrap: nowrap; justify-content: flex-start; overflow-x: auto; width: 100%;
+    scrollbar-width: none; padding: 0 2px; -webkit-overflow-scrolling: touch;
+  }
+  .filters::-webkit-scrollbar { display: none; }
+  .chip { flex: none; padding: 4px 10px; gap: 5px; }
+  .filters { gap: 5px; justify-content: center; }
+  /* Without the counts, the view chips and Garmin | Strava fit on one line. */
+  .view-row .chip small { display: none; }
+  .chip-gap { margin: 2px 1px; }
+  .places-card { position: fixed; top: auto; left: 8px; right: 8px; width: auto; transform: translateY(-8px); }
+  .places-card.open { transform: none; }
+  .places-card { top: calc(env(safe-area-inset-top) + 92px); }
+
+  /* Route card: a sheet at the bottom, full width, that scrolls. */
+  .card {
+    left: 0; right: 0; bottom: 0; width: auto; max-height: 58vh;
+    border-radius: 18px 18px 0 0; padding: 16px 16px calc(16px + env(safe-area-inset-bottom));
+    border-left: 0; border-right: 0; border-bottom: 0;
+  }
+  .card h2 { font-size: 17px; }
+  .card .muted { margin-bottom: 10px; }
+  .card-stats { margin-bottom: 12px; }
+  .card-stats span { font-size: 18px; }
+  .photo-main img { height: 160px; }
+  .card-choices { flex-wrap: wrap; }
+
+  .notice { top: auto; bottom: calc(24px + env(safe-area-inset-bottom)); }
+  .powered-by { bottom: 30px; }
+  .about .panel { padding: 22px; }
+}
+
+/* Narrow phones (many Android phones are 360 px wide): smaller chips, and no
+   counts, so that each chip row still fits on one line. */
+@media (max-width: 374px) {
+  .chip { font-size: 12px; padding: 4px 8px; gap: 4px; }
+  .chip small { display: none; }
+  .chip .sport-icon { width: 13px; height: 13px; }
+  .filters { gap: 4px; }
+  .stats { gap: 4px 10px; font-size: 12px; }
+}

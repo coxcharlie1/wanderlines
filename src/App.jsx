@@ -214,6 +214,11 @@ export default function App() {
             <span className="profile">
               {state.profile.image_url && <img src={state.profile.image_url} alt="" />}
               {state.profile.name}
+              {source === 'strava' && (
+                <button className="link muted-link disconnect-inline" onClick={disconnectStrava}>
+                  Disconnect
+                </button>
+              )}
             </span>
           )}
           <span><b>{stats.count}</b> {stats.count === 1 ? 'activity' : 'activities'}</span>
@@ -228,15 +233,21 @@ export default function App() {
             onRename={renamePlace}
           />
           <button
-            className="link"
+            className="link refresh"
+            aria-label={`Refresh from ${SOURCES[source].label}`}
             disabled={busy}
             title={state.fetchedAt && `Last fetched ${new Date(state.fetchedAt).toLocaleString()}`}
             onClick={() => run(() => refreshActivities(source))}
           >
-            {busy ? 'Refreshing…' : `Refresh from ${SOURCES[source].label}`}
+            <span className="refresh-icon" aria-hidden="true">
+              ↻
+            </span>
+            <span className="refresh-text">
+              {busy ? 'Refreshing…' : `Refresh from ${SOURCES[source].label}`}
+            </span>
           </button>
           {source === 'strava' && (
-            <button className="link muted-link" onClick={disconnectStrava}>
+            <button className="link muted-link disconnect-end" onClick={disconnectStrava}>
               Disconnect
             </button>
           )}
@@ -258,7 +269,7 @@ export default function App() {
             ))}
           </div>
         )}
-        <div className="filters" role="group" aria-label="Routes to show">
+        <div className="filters view-row" role="group" aria-label="Routes to show">
           <button className={view === 'best' ? 'chip active' : 'chip'} onClick={() => setView('best')}>
             Best routes <small>{best.features.length}</small>
           </button>
